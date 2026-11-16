@@ -5,7 +5,9 @@ import { m, AnimatePresence } from "framer-motion";
 
 export default function SocialShare({ url, title }: { url: string; title: string }) {
   const [copied, setCopied] = useState(false);
-  const fullUrl = `https://autovaly.com${url}`;
+  const fullUrl = url.startsWith("http")
+    ? url
+    : `https://autovaly.com${url.startsWith("/") ? "" : "/"}${url}`;
 
   const handleCopy = async () => {
     try {

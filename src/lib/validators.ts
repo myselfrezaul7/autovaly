@@ -58,7 +58,9 @@ export const domainOfferSchema = z.object({
   name: z
     .string()
     .transform(sanitizeString)
-    .pipe(z.string().min(2, { message: "Name must be at least 2 characters" }).max(100)),
+    .pipe(z.string().max(100))
+    .optional()
+    .default(""),
   email: z
     .string()
     .transform((val) => val.trim().toLowerCase())

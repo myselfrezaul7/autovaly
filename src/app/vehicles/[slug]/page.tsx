@@ -12,6 +12,7 @@ import VehicleJsonLd from "@/components/VehicleJsonLd";
 import FAQJsonLd from "@/components/FAQJsonLd";
 import TrackView from "@/components/TrackView";
 import VehiclePerformance from "@/components/VehiclePerformance";
+import VehicleCalculator from "@/components/VehicleCalculator";
 import GarageButton from "@/components/ui/GarageButton";
 import AeroStudioView from "@/components/3d/AeroStudioView";
 
@@ -61,6 +62,29 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
 
   const allArticles = getAllArticles();
   const relatedArticles = getRelatedArticlesForVehicle(vehicle, allArticles, classicSpotlightItems, 3);
+
+  const isClassicVehicle = vehicle.year < 2015;
+  const directRivals = getAllVehicles()
+    .filter((candidate) => candidate.slug !== vehicle.slug)
+    .map((candidate) => {
+      const bodyPenalty = candidate.bodyStyle === vehicle.bodyStyle ? 0 : 1.5;
+      const fuelPenalty = candidate.fuelType === vehicle.fuelType ? 0 : 1.0;
+      const eraPenalty = (candidate.year < 2015) === isClassicVehicle ? 0 : 0.8;
+      const hpDiff =
+        Math.abs(candidate.specs.powerHp - vehicle.specs.powerHp) /
+        Math.max(vehicle.specs.powerHp, 200);
+      const priceDiff =
+        vehicle.priceUsd > 0 && candidate.priceUsd > 0
+          ? Math.abs(Math.log10(candidate.priceUsd) - Math.log10(vehicle.priceUsd))
+          : 0.8;
+      return {
+        rival: candidate,
+        score: bodyPenalty + fuelPenalty + eraPenalty + hpDiff + priceDiff,
+      };
+    })
+    .sort((a, b) => a.score - b.score)
+    .slice(0, 3)
+    .map((entry) => entry.rival);
 
   const crumbs = [
     { name: "Home", url: "/" },
@@ -195,6 +219,9 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
             {/* Performance and EV Specs */}
             <VehiclePerformance vehicle={vehicle} />
 
+            {/* Interactive Ownership, Finance & Energy Studio */}
+            <VehicleCalculator vehicle={vehicle} />
+
             {/* Dimensions */}
             <section>
               <h2 className="text-2xl font-bold mb-6 flex items-center gap-3">
@@ -266,6 +293,130 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
           </aside>
         </div>
       </div>
+
+      {directRivals.length > 0 && (
+        <section aria-labelledby="direct-rivals-heading" className="container mx-auto px-4 md:px-6 py-16 border-t border-border-custom">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <span className="w-2 h-2 rounded-full bg-[#00D2D3] animate-pulse" />
+                <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#00D2D3]">
+                  1-Tap Head-to-Head Matchups
+                </span>
+              </div>
+              <h2 id="direct-rivals-heading" className="font-heading text-2xl sm:text-3xl font-extrabold uppercase tracking-wider pl-4 border-l-[5px] border-accent text-text-light">
+                Pit Against Direct Rivals
+              </h2>
+            </div>
+            <Link
+              href={`/compare?a=${vehicle.slug}`}
+              className="text-xs font-bold uppercase tracking-wider text-text-muted hover:text-accent transition-colors self-start sm:self-center"
+            >
+              Custom Compare Builder →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {directRivals.map((rival) => {
+              const hpDelta = rival.specs.powerHp - vehicle.specs.powerHp;
+              const accelDelta = Number((rival.specs.acceleration060 - vehicle.specs.acceleration060).toFixed(2));
+
+              return (
+                <Link
+                  key={rival.id}
+                  href={`/compare/custom?a=${vehicle.slug}&b=${rival.slug}`}
+                  className="group bg-surface border border-border-custom rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:border-accent hover:shadow-2xl shadow-lg flex flex-col"
+                >
+                  <div
+                    className="h-44 relative overflow-hidden"
+                    style={{ background: `linear-gradient(135deg, ${rival.coverGradient.from}, ${rival.coverGradient.to})` }}
+                  >
+                    {rival.coverImage && (
+                      <Image
+                        src={rival.coverImage}
+                        alt={`${rival.make} ${rival.model}`}
+                        fill
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        className="object-cover opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent" />
+                    <div className="absolute top-3 left-3 flex gap-1.5">
+                      <span className="px-2.5 py-0.5 rounded-full bg-black/80 backdrop-blur-md text-[10px] font-bold uppercase text-white border border-white/10">
+                        {rival.fuelType}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-black/80 backdrop-blur-md text-[10px] font-bold text-white/90 border border-white/10">
+                        {rival.year}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-accent mb-1">
+                        {rival.make} · {rival.bodyStyle}
+                      </div>
+                      <h3 className="font-heading text-xl font-extrabold text-text-light group-hover:text-accent transition-colors">
+                        {rival.model}
+                      </h3>
+                      <p className="text-xs text-text-muted mb-4 line-clamp-1">{rival.trim}</p>
+
+                      {/* HP & 0-100 Comparison Deltas */}
+                      <div className="grid grid-cols-2 gap-2.5 bg-background/70 border border-border-custom/70 rounded-xl p-3 mb-4">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase text-text-muted block">Horsepower</span>
+                          <span className="text-sm font-extrabold text-text-light tabular-nums block">
+                            {rival.specs.powerHp} hp
+                          </span>
+                          <span
+                            className={`text-[10px] font-extrabold tabular-nums ${
+                              hpDelta > 0
+                                ? "text-[#00D2D3]"
+                                : hpDelta < 0
+                                  ? "text-text-muted"
+                                  : "text-[#D4AF37]"
+                            }`}
+                          >
+                            {hpDelta > 0 ? `+${hpDelta} hp` : hpDelta === 0 ? "Even HP" : `${hpDelta} hp`}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold uppercase text-text-muted block">0–100 km/h</span>
+                          <span className="text-sm font-extrabold text-text-light tabular-nums block">
+                            {rival.specs.acceleration060}s
+                          </span>
+                          <span
+                            className={`text-[10px] font-extrabold tabular-nums ${
+                              accelDelta < 0
+                                ? "text-[#00D2D3]"
+                                : accelDelta > 0
+                                  ? "text-text-muted"
+                                  : "text-[#D4AF37]"
+                            }`}
+                          >
+                            {accelDelta < 0
+                              ? `${accelDelta}s faster`
+                              : accelDelta === 0
+                                ? "Even 0–100"
+                                : `+${accelDelta}s`}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-border-custom/60 flex items-center justify-between">
+                      <Price eurAmount={rival.priceEur} usdAmount={rival.priceUsd} className="text-sm font-extrabold text-text-light tabular-nums" />
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-accent group-hover:translate-x-1 transition-transform inline-flex items-center gap-1">
+                        ⚔️ Compare →
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {relatedArticles.length > 0 && (
         <section className="container mx-auto px-4 md:px-6 py-16 border-t border-border-custom">

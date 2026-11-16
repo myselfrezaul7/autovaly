@@ -50,11 +50,12 @@ export async function submitDomainOffer(formData: FormData) {
     }
 
     const { name, email, offerAmount, phone, message } = result.data;
+    const resolvedName = name.trim() || email.split("@")[0] || "Prospective Buyer";
 
     const formattedMessage = [
       "Autovaly Domain Acquisition Proposal",
       "==================================",
-      `Name: ${name}`,
+      `Name: ${resolvedName}`,
       `Email: ${email}`,
       `Phone: ${phone || "Not provided"}`,
       `Offer Amount: ${offerAmount}`,
@@ -64,16 +65,16 @@ export async function submitDomainOffer(formData: FormData) {
       message || "No additional notes provided.",
     ].join("\n");
 
-    logger.info("Domain offer validated for Web3Forms dispatch", { name, email, offerAmount });
+    logger.info("Domain offer validated for Web3Forms dispatch", { name: resolvedName, email, offerAmount });
 
     return {
       success: true as const,
       web3Payload: {
         access_key: WEB3FORMS_KEY,
-        name,
+        name: resolvedName,
         email,
-        from_name: `Autovaly Domain Acquisition: ${name}`,
-        subject: `[Autovaly Domain Acquisition] Offer: ${offerAmount} from ${name}`,
+        from_name: `Autovaly Domain Acquisition: ${resolvedName}`,
+        subject: `[Autovaly Domain Acquisition] Offer: ${offerAmount} from ${resolvedName}`,
         message: formattedMessage,
         botcheck: "",
       },

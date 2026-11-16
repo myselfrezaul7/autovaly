@@ -1,7 +1,10 @@
 {
+  "packageId": "com.autovaly.twa",
   "host": "autovaly.com",
   "name": "Autovaly",
   "launcherName": "Autovaly",
+  "display": "standalone",
+  "orientation": "portrait-primary",
   "themeColor": "#E8232A",
   "navigationColor": "#0a0a0f",
   "navigationColorDark": "#0a0a0f",
@@ -17,9 +20,35 @@
     "path": "./android.keystore",
     "alias": "android"
   },
+  "appVersion": "1.0.0",
   "appVersionName": "1.0.0",
   "appVersionCode": 1,
-  "shortcuts": [],
+  "shortcuts": [
+    {
+      "name": "Latest Car News",
+      "shortName": "News",
+      "url": "https://autovaly.com/news",
+      "chosenIconUrl": "https://autovaly.com/icon-192x192.png"
+    },
+    {
+      "name": "Vehicle Specs Database",
+      "shortName": "Specs",
+      "url": "https://autovaly.com/vehicles",
+      "chosenIconUrl": "https://autovaly.com/icon-192x192.png"
+    },
+    {
+      "name": "Compare Showdowns",
+      "shortName": "Compare",
+      "url": "https://autovaly.com/compare",
+      "chosenIconUrl": "https://autovaly.com/icon-192x192.png"
+    },
+    {
+      "name": "My Garage",
+      "shortName": "Garage",
+      "url": "https://autovaly.com/garage",
+      "chosenIconUrl": "https://autovaly.com/icon-192x192.png"
+    }
+  ],
   "generatorApp": "bubblewrap-cli",
   "fallbackType": "customtabs",
   "features": {},

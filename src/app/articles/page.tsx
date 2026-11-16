@@ -1,10 +1,9 @@
-import { getAllArticles, getCategoryTagColor, formatDate } from "@/lib/content";
+import { getAllArticles } from "@/lib/content";
 import type { Metadata } from "next";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import BreadcrumbJsonLd from "@/components/BreadcrumbJsonLd";
 import ItemListJsonLd from "@/components/ItemListJsonLd";
-import ArticleCard from "@/components/ui/ArticleCard";
-import ScrollReveal from "@/components/ui/ScrollReveal";
+import EditorialClientHub from "@/components/EditorialClientHub";
 
 export const metadata: Metadata = { 
   title: "All Articles", 
@@ -38,28 +37,13 @@ export default function ArticlesPage() {
       <ItemListJsonLd items={itemList} />
       <div className="container mx-auto px-4 md:px-6 py-12">
         <Breadcrumbs crumbs={crumbs} />
-        <h1 className="font-heading text-4xl md:text-5xl font-bold uppercase tracking-wider pl-4 border-l-4 border-accent mb-10">All Articles</h1>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {articles.map((article, idx) => (
-            <ScrollReveal key={article.id} delay={0.1 * Math.min(idx, 6)}>
-              <ArticleCard 
-                variant={idx === 0 ? "large" : undefined}
-                slug={article.slug}
-                tag={article.category}
-                tagColorClass={getCategoryTagColor(article.category)}
-                headline={article.title}
-                excerpt={article.excerpt}
-                author={article.author.name}
-                date={formatDate(article.publishedAt)}
-                readTime={article.readTime}
-                gradientFrom={article.coverGradient.from}
-                gradientTo={article.coverGradient.to}
-                coverImage={article.coverImage}
-              />
-            </ScrollReveal>
-          ))}
-        </div>
+        <EditorialClientHub
+          initialArticles={articles}
+          heading="All Articles"
+          subtitle="Complete automotive journalism archive: EV benchmarks, track-tested reviews, breaking industry reveals, and head-to-head comparisons."
+          badgeText="Editorial Archive"
+          showCategoryFilter={true}
+        />
       </div>
     </main>
   );

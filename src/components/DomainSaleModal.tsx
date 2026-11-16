@@ -5,19 +5,27 @@ import { m, AnimatePresence } from "framer-motion";
 import { submitDomainOffer } from "@/app/actions/domain-offer";
 
 const STORAGE_KEY = "autovaly_domain_sale_dismissed";
+const COOLDOWN_KEY = "autovaly_domain_sale_dismissed_until";
+const COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 const PRESET_OFFERS = ["$5,000", "$10,000", "$25,000", "$50,000+"];
 const OFFICIAL_EMAIL = "info@autovaly.com";
 
 export default function DomainSaleModal() {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"offer" | "direct">("offer");
   const [offerAmount, setOfferAmount] = useState("$10,000");
+  const [showOptional, setShowOptional] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [submittedEmail, setSubmittedEmail] = useState("");
   const [copied, setCopied] = useState(false);
 
-  // Auto-open after 1800ms timer on first mount unless dismissed or in automated test runner
+  const handleOpenModal = useCallback(() => {
+    setStatus((prev) => (prev === "success" ? "idle" : prev));
+    setErrorMessage("");
+    setIsOpen(true);
+  }, []);
+
+  // Auto-open after 1800ms on first mount unless suppressed or within cooldown
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -26,11 +34,34 @@ export default function DomainSaleModal() {
       return;
     }
 
+    // Do not auto-popup inside installed PWA or Android TWA standalone mode
+    if (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(display-mode: standalone)").matches
+    ) {
+      return;
+    }
+    if (
+      typeof document !== "undefined" &&
+      document.referrer.includes("android-app://")
+    ) {
+      return;
+    }
+
+    // Respect session dismissal and 7-day localStorage cooldown
     try {
       const dismissed = sessionStorage.getItem(STORAGE_KEY);
       if (dismissed === "true") return;
+
+      const dismissedUntil = localStorage.getItem(COOLDOWN_KEY);
+      if (dismissedUntil) {
+        const untilTs = Number(dismissedUntil);
+        if (!Number.isNaN(untilTs) && untilTs > Date.now()) {
+          return;
+        }
+      }
     } catch {
-      // sessionStorage unavailable
+      // storage unavailable
     }
 
     const timer = setTimeout(() => {
@@ -42,16 +73,17 @@ export default function DomainSaleModal() {
 
   // Listen for custom trigger event
   useEffect(() => {
-    const handleOpen = () => setIsOpen(true);
+    const handleOpen = () => handleOpenModal();
     window.addEventListener("open-domain-sale-modal", handleOpen);
     return () => window.removeEventListener("open-domain-sale-modal", handleOpen);
-  }, []);
+  }, [handleOpenModal]);
 
-  // Dismiss callback
+  // Dismiss callback with session + 7-day persistent cooldown
   const handleDismiss = useCallback(() => {
     setIsOpen(false);
     try {
       sessionStorage.setItem(STORAGE_KEY, "true");
+      localStorage.setItem(COOLDOWN_KEY, String(Date.now() + COOLDOWN_MS));
     } catch {
       // ignore storage access errors
     }
@@ -168,13 +200,13 @@ export default function DomainSaleModal() {
           <m.button
             key="domain-sale-pill"
             type="button"
-            onClick={() => setIsOpen(true)}
+            onClick={handleOpenModal}
             initial={{ opacity: 0, y: 20, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
             transition={{ duration: 0.25 }}
             aria-label="Open domain and platform sale acquisition modal"
-            className="fixed bottom-20 lg:bottom-6 left-4 lg:left-6 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-surface/90 dark:bg-black/85 backdrop-blur-xl border border-accent-gold/40 shadow-xl hover:border-accent-gold hover:scale-105 transition-all cursor-pointer text-[11px] sm:text-xs font-heading font-bold uppercase tracking-wider text-text-light group"
+            className="fixed bottom-[72px] lg:bottom-6 left-3 lg:left-6 z-30 flex items-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-3.5 rounded-full bg-surface/90 dark:bg-black/85 backdrop-blur-xl border border-accent-gold/40 shadow-xl hover:border-accent-gold hover:scale-105 transition-all cursor-pointer text-[11px] sm:text-xs font-heading font-bold uppercase tracking-wider text-text-light group"
           >
             <span className="w-2 h-2 rounded-full bg-accent-gold animate-pulse group-hover:scale-125 transition-transform shrink-0" />
             <span className="truncate sm:hidden">For Sale • Make Offer</span>
@@ -183,32 +215,37 @@ export default function DomainSaleModal() {
         )}
       </AnimatePresence>
 
-      {/* Domain Acquisition Modal */}
+      {/* Domain Acquisition Modal (Bottom-Sheet on Mobile, Centered Card on >=sm) */}
       <AnimatePresence>
         {isOpen && (
           <div
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 md:p-6 overflow-y-auto"
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
             onClick={handleDismiss}
           >
             <m.div
               role="dialog"
               aria-modal="true"
               aria-labelledby="domain-sale-title"
-              initial={{ opacity: 0, scale: 0.95, y: 15 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              initial={{ opacity: 0, y: 32, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 32, scale: 0.98 }}
               transition={{ type: "spring", damping: 28, stiffness: 300 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-accent/30 dark:border-white/15 bg-surface/95 dark:bg-[#121318]/95 p-6 md:p-8 shadow-[0_25px_60px_rgba(0,0,0,0.7)] text-text-light my-auto"
+              className="relative w-full rounded-t-3xl sm:rounded-3xl border border-b-0 sm:border-b border-accent/30 dark:border-white/15 bg-surface/95 dark:bg-[#121318]/95 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 sm:max-w-md max-h-[90dvh] overflow-y-auto shadow-[0_25px_60px_rgba(0,0,0,0.7)] text-text-light"
             >
-              {/* Subtle ambient gradient flare */}
+              {/* Clipped ambient gradient flares */}
               <div
                 aria-hidden="true"
-                className="absolute -top-24 -right-24 w-48 h-48 bg-accent-gold/15 dark:bg-accent-gold/10 rounded-full blur-3xl pointer-events-none"
-              />
+                className="absolute inset-0 overflow-hidden rounded-t-3xl sm:rounded-3xl pointer-events-none"
+              >
+                <div className="absolute -top-24 -right-24 w-48 h-48 bg-accent-gold/15 dark:bg-accent-gold/10 rounded-full blur-3xl" />
+                <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-accent/15 dark:bg-accent/10 rounded-full blur-3xl" />
+              </div>
+
+              {/* Mobile Drag-Handle Bar */}
               <div
                 aria-hidden="true"
-                className="absolute -bottom-24 -left-24 w-48 h-48 bg-accent/15 dark:bg-accent/10 rounded-full blur-3xl pointer-events-none"
+                className="w-10 h-1 rounded-full bg-border-custom mx-auto mb-3 sm:hidden"
               />
 
               {/* Close Button */}
@@ -216,7 +253,7 @@ export default function DomainSaleModal() {
                 type="button"
                 onClick={handleDismiss}
                 aria-label="Close modal"
-                className="absolute top-5 right-5 w-9 h-9 rounded-full bg-background/80 dark:bg-white/5 border border-border-custom hover:bg-border-custom/50 flex items-center justify-center transition-all cursor-pointer text-text-muted hover:text-text-light"
+                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-background/80 dark:bg-white/5 border border-border-custom hover:bg-border-custom/50 flex items-center justify-center transition-all cursor-pointer text-text-muted hover:text-text-light"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -234,7 +271,7 @@ export default function DomainSaleModal() {
               </button>
 
               {/* Top Badge with Pulsing Live Amber Dot */}
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-heading font-bold uppercase tracking-widest bg-accent-gold/15 text-accent-gold border border-accent-gold/30 mb-3">
+              <div className="relative inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-heading font-bold uppercase tracking-widest bg-accent-gold/15 text-accent-gold border border-accent-gold/30 mb-2.5">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-gold opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-accent-gold" />
@@ -242,340 +279,293 @@ export default function DomainSaleModal() {
                 <span>Official Asset Sale</span>
               </div>
 
-              {/* Headline */}
+              {/* Title & Subtitle */}
               <h2
                 id="domain-sale-title"
-                className="font-heading text-2xl md:text-3xl font-bold uppercase tracking-wider text-text-light leading-tight mb-2"
+                className="relative font-heading text-xl sm:text-2xl font-bold uppercase tracking-wider text-text-light leading-tight pr-10 mb-1.5"
               >
-                Autovaly.com & Platform For Sale
+                Acquire Autovaly.com
               </h2>
-              <p className="text-xs md:text-sm text-text-muted leading-relaxed mb-4">
-                Rare opportunity to acquire an ultra-premium, memorable automotive exact-match domain alongside an turnkey, production-grade Next.js 16 WebGL platform.
+              <p className="relative text-xs sm:text-sm text-text-muted leading-relaxed mb-3">
+                Premium exact-match automotive domain &amp; production 120Hz Next.js PWA platform.
               </p>
 
-              {/* Value Proposition Chips */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-6">
-                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-[11px] leading-tight">
-                  <span className="text-base flex-shrink-0">🌐</span>
-                  <span>
-                    Exact-Match <strong className="font-semibold block text-text-light">autovaly.com</strong>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-[11px] leading-tight">
-                  <span className="text-base flex-shrink-0">⚡</span>
-                  <span>
-                    Next.js 16 + WebGL <strong className="font-semibold block text-text-light">167+ SSG Pages</strong>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-[11px] leading-tight">
-                  <span className="text-base flex-shrink-0">🏎️</span>
-                  <span>
-                    Catalog & Reviews <strong className="font-semibold block text-text-light">74 Cars • 35+ Reviews</strong>
-                  </span>
-                </div>
+              {/* Single Compact Stats Pill Strip */}
+              <div className="relative flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-[11px] text-text-secondary mb-4">
+                <span className="font-semibold text-text-light">autovaly.com</span>
+                <span aria-hidden="true" className="text-text-muted">•</span>
+                <span>96 Vehicles</span>
+                <span aria-hidden="true" className="text-text-muted">•</span>
+                <span>65+ Reviews</span>
               </div>
 
-              {/* Tab Selector */}
-              <div className="grid grid-cols-2 p-1 rounded-2xl bg-background/80 dark:bg-white/5 border border-border-custom mb-6">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("offer");
-                    setStatus("idle");
-                  }}
-                  className={`py-2 px-3 rounded-xl font-heading text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-center ${
-                    activeTab === "offer"
-                      ? "bg-accent text-white shadow-md shadow-accent/20"
-                      : "text-text-muted hover:text-text-light"
-                  }`}
-                >
-                  💰 Make an Offer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("direct");
-                    setStatus("idle");
-                  }}
-                  className={`py-2 px-3 rounded-xl font-heading text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-center ${
-                    activeTab === "direct"
-                      ? "bg-accent text-white shadow-md shadow-accent/20"
-                      : "text-text-muted hover:text-text-light"
-                  }`}
-                >
-                  ✉️ Direct Email Inquiry
-                </button>
-              </div>
-
-              {/* Tab Content 1: Make an Offer */}
-              {activeTab === "offer" && (
-                <div>
-                  {status === "success" ? (
-                    <div className="text-center py-6 px-4 rounded-2xl bg-background/80 dark:bg-white/5 border border-border-custom">
-                      <div className="w-14 h-14 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
-                        ✓
-                      </div>
-                      <h3 className="font-heading text-xl font-bold uppercase tracking-wider text-emerald-400 mb-2">
-                        Offer Received!
-                      </h3>
-                      <p className="text-xs md:text-sm text-text-secondary max-w-md mx-auto leading-relaxed mb-6">
-                        Thank you. We have logged your proposal. We will review your offer and respond to{" "}
-                        <strong className="text-text-light underline decoration-accent/50 underline-offset-2">
-                          {submittedEmail || "your email"}
-                        </strong>{" "}
-                        within 24 hours.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleDismiss}
-                        className="px-6 py-2.5 bg-accent hover:bg-accent/90 text-white font-heading font-bold rounded-xl uppercase tracking-wider text-xs transition-all cursor-pointer"
-                      >
-                        Done
-                      </button>
+              {/* Offer Form or Success Screen */}
+              <div className="relative">
+                {status === "success" ? (
+                  <div className="text-center py-5 px-4 rounded-2xl bg-background/80 dark:bg-white/5 border border-border-custom">
+                    <div className="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto mb-3 text-xl font-bold">
+                      ✓
                     </div>
-                  ) : (
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                      {/* Honeypot field for bot suppression */}
-                      <input
-                        type="text"
-                        name="_hp_domain_offer"
-                        tabIndex={-1}
-                        autoComplete="off"
-                        className="hidden"
-                        aria-hidden="true"
-                      />
+                    <h3 className="font-heading text-lg font-bold uppercase tracking-wider text-emerald-400 mb-1.5">
+                      Offer Received!
+                    </h3>
+                    <p className="text-xs sm:text-sm text-text-secondary leading-relaxed mb-5">
+                      Thank you. We have logged your proposal and will respond to{" "}
+                      <strong className="text-text-light underline decoration-accent/50 underline-offset-2">
+                        {submittedEmail || "your email"}
+                      </strong>{" "}
+                      within 24 hours.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleDismiss}
+                      className="px-6 py-2.5 bg-accent hover:bg-accent/90 text-white font-heading font-bold rounded-xl uppercase tracking-wider text-xs transition-all cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmit} className="space-y-3.5">
+                    {/* Honeypot field for bot suppression */}
+                    <input
+                      type="text"
+                      name="_hp_domain_offer"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      className="hidden"
+                      aria-hidden="true"
+                    />
 
-                      {/* Quick Offer Presets */}
-                      <div>
-                        <label className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-2">
-                          Quick Offer Presets
-                        </label>
-                        <div className="grid grid-cols-4 gap-2">
-                          {PRESET_OFFERS.map((preset) => {
-                            const isSelected = offerAmount === preset;
-                            return (
-                              <button
-                                key={preset}
-                                type="button"
-                                onClick={() => setOfferAmount(preset)}
-                                className={`py-2 px-1 text-center rounded-xl font-heading text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer ${
-                                  isSelected
-                                    ? "bg-accent-gold/20 border-accent-gold text-accent-gold shadow-sm"
-                                    : "bg-background/80 dark:bg-white/5 border border-border-custom text-text-secondary hover:text-text-light hover:border-accent/40"
-                                }`}
-                              >
-                                {preset}
-                              </button>
-                            );
-                          })}
-                        </div>
+                    {/* Quick Offer Presets */}
+                    <div>
+                      <span className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                        Quick Offer Presets
+                      </span>
+                      <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                        {PRESET_OFFERS.map((preset) => {
+                          const isSelected = offerAmount === preset;
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setOfferAmount(preset)}
+                              className={`py-2 px-1 text-center rounded-xl font-heading text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer touch-press ${
+                                isSelected
+                                  ? "bg-accent-gold/20 border-accent-gold text-accent-gold shadow-sm"
+                                  : "bg-background/80 dark:bg-white/5 border-border-custom text-text-secondary hover:text-text-light hover:border-accent/40"
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          );
+                        })}
                       </div>
+                    </div>
 
-                      {/* Inputs Row 1: Name & Email */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="domain-offer-name"
-                            className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1.5"
-                          >
-                            Full Name / Organization *
-                          </label>
-                          <input
-                            id="domain-offer-name"
-                            name="name"
-                            type="text"
-                            required
-                            placeholder="e.g. Alex Morgan or Apex Media"
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-text-light placeholder:text-text-muted/60 text-xs focus:outline-none focus:border-accent transition-colors"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="domain-offer-email"
-                            className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1.5"
-                          >
-                            Email Address *
-                          </label>
-                          <input
-                            id="domain-offer-email"
-                            name="email"
-                            type="email"
-                            required
-                            placeholder="investor@domain.com"
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-text-light placeholder:text-text-muted/60 text-xs focus:outline-none focus:border-accent transition-colors"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Inputs Row 2: Offer Amount & Optional Phone */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="domain-offer-amount"
-                            className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1.5"
-                          >
-                            Offer Amount ($ USD) *
-                          </label>
-                          <input
-                            id="domain-offer-amount"
-                            name="offerAmount"
-                            type="text"
-                            required
-                            value={offerAmount}
-                            onChange={(e) => setOfferAmount(e.target.value)}
-                            placeholder="$10,000"
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-text-light font-bold text-xs focus:outline-none focus:border-accent transition-colors"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="domain-offer-phone"
-                            className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1.5"
-                          >
-                            Phone / WhatsApp (Optional)
-                          </label>
-                          <input
-                            id="domain-offer-phone"
-                            name="phone"
-                            type="tel"
-                            placeholder="+1 (555) 012-3456"
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-text-light placeholder:text-text-muted/60 text-xs focus:outline-none focus:border-accent transition-colors"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Optional Notes */}
+                    {/* Primary 2-Field Form */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label
-                          htmlFor="domain-offer-notes"
-                          className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1.5"
+                          htmlFor="domain-offer-amount"
+                          className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1"
                         >
-                          Proposed Terms / Escrow Notes (Optional)
+                          Offer Amount ($ USD) *
                         </label>
-                        <textarea
-                          id="domain-offer-notes"
-                          name="message"
-                          rows={2}
-                          placeholder="Include terms, escrow preference, or acquisition timeline..."
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-text-light placeholder:text-text-muted/60 text-xs focus:outline-none focus:border-accent transition-colors resize-none"
+                        <input
+                          id="domain-offer-amount"
+                          name="offerAmount"
+                          type="text"
+                          required
+                          value={offerAmount}
+                          onChange={(e) => setOfferAmount(e.target.value)}
+                          placeholder="$10,000"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-text-light font-bold text-sm sm:text-xs focus:outline-none focus:border-accent transition-colors"
                         />
                       </div>
+                      <div>
+                        <label
+                          htmlFor="domain-offer-email"
+                          className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1"
+                        >
+                          Email Address *
+                        </label>
+                        <input
+                          id="domain-offer-email"
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          required
+                          placeholder="investor@domain.com"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-text-light placeholder:text-text-muted/60 text-sm sm:text-xs focus:outline-none focus:border-accent transition-colors"
+                        />
+                      </div>
+                    </div>
 
-                      {/* Error Banner */}
-                      {status === "error" && errorMessage && (
-                        <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2">
-                          <span className="font-bold">⚠️</span>
-                          <span>{errorMessage}</span>
-                        </div>
-                      )}
-
-                      {/* Submit CTA */}
+                    {/* Progressive Disclosure Toggle for Optional Fields */}
+                    <div>
                       <button
-                        type="submit"
-                        disabled={status === "loading"}
-                        className="w-full py-3.5 bg-accent hover:bg-accent/90 text-white font-heading font-bold rounded-xl uppercase tracking-wider text-sm shadow-lg shadow-accent/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                        type="button"
+                        onClick={() => setShowOptional((prev) => !prev)}
+                        aria-expanded={showOptional}
+                        className="text-xs font-medium text-text-muted hover:text-text-light transition-colors flex items-center gap-1.5 cursor-pointer py-0.5"
                       >
-                        {status === "loading" ? (
-                          <>
-                            <svg
-                              className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
-                              xmlns="http://www.w3.org/2000/svg"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                            >
-                              <circle
-                                className="opacity-25"
-                                cx="12"
-                                cy="12"
-                                r="10"
-                                stroke="currentColor"
-                                strokeWidth="4"
-                              />
-                              <path
-                                className="opacity-75"
-                                fill="currentColor"
-                                d="M4 12a8 8 0 018-8v8H4z"
-                              />
-                            </svg>
-                            <span>Submitting Proposal...</span>
-                          </>
-                        ) : (
-                          <span>Submit Acquisition Offer</span>
-                        )}
-                      </button>
-                    </form>
-                  )}
-                </div>
-              )}
-
-              {/* Tab Content 2: Direct Email Inquiry */}
-              {activeTab === "direct" && (
-                <div className="space-y-4 py-2">
-                  <div className="p-4 rounded-2xl bg-background/80 dark:bg-white/5 border border-border-custom">
-                    <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-text-light mb-1">
-                      Direct Principal Communication
-                    </h3>
-                    <p className="text-xs text-text-muted leading-relaxed mb-4">
-                      Interested parties, brokers, or strategic buyers can reach the ownership team directly. Escrow.com and Sedo verified transfers are fully supported for global transactions.
-                    </p>
-
-                    {/* Email Display & Actions */}
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom">
-                      <div className="flex items-center gap-2.5 overflow-hidden">
-                        <span className="text-accent text-lg flex-shrink-0">✉️</span>
-                        <span className="font-mono text-xs md:text-sm text-text-light select-all truncate font-semibold">
-                          {OFFICIAL_EMAIL}
+                        <span>
+                          {showOptional
+                            ? "− Hide Name, Phone or Notes"
+                            : "+ Add Name, Phone or Notes (Optional)"}
                         </span>
-                      </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <button
-                          type="button"
-                          onClick={handleCopyEmail}
-                          className="flex-1 sm:flex-none px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-heading font-bold uppercase tracking-wider text-text-light transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                        >
-                          {copied ? (
-                            <>
-                              <span className="text-emerald-400 font-bold">✓</span>
-                              <span className="text-emerald-400 font-bold">Copied!</span>
-                            </>
-                          ) : (
-                            <>
-                              <span>📋</span>
-                              <span>Copy Email</span>
-                            </>
-                          )}
-                        </button>
-                        <a
-                          href={mailtoUrl}
-                          className="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent/90 text-xs font-heading font-bold uppercase tracking-wider text-white transition-all text-center flex items-center justify-center gap-1"
-                        >
-                          <span>Open Mail</span>
-                          <span>↗</span>
-                        </a>
-                      </div>
-                    </div>
-                  </div>
+                      </button>
 
-                  <div className="grid grid-cols-2 gap-2 text-[11px] text-text-muted">
-                    <div className="p-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom flex items-center gap-2">
-                      <span className="text-accent-gold text-sm">🔒</span>
-                      <span>Verified Buyer Escrow Available</span>
+                      <AnimatePresence initial={false}>
+                        {showOptional && (
+                          <m.div
+                            key="optional-fields"
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="overflow-hidden pt-3 space-y-3"
+                          >
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label
+                                  htmlFor="domain-offer-name"
+                                  className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1"
+                                >
+                                  Name / Organization (Optional)
+                                </label>
+                                <input
+                                  id="domain-offer-name"
+                                  name="name"
+                                  type="text"
+                                  autoComplete="name"
+                                  placeholder="e.g. Alex Morgan"
+                                  className="w-full px-3.5 py-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-text-light placeholder:text-text-muted/60 text-sm sm:text-xs focus:outline-none focus:border-accent transition-colors"
+                                />
+                              </div>
+                              <div>
+                                <label
+                                  htmlFor="domain-offer-phone"
+                                  className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1"
+                                >
+                                  Phone / WhatsApp (Optional)
+                                </label>
+                                <input
+                                  id="domain-offer-phone"
+                                  name="phone"
+                                  type="tel"
+                                  autoComplete="tel"
+                                  placeholder="+1 (555) 012-3456"
+                                  className="w-full px-3.5 py-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-text-light placeholder:text-text-muted/60 text-sm sm:text-xs focus:outline-none focus:border-accent transition-colors"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor="domain-offer-notes"
+                                className="block text-[11px] font-heading font-bold uppercase tracking-wider text-text-muted mb-1"
+                              >
+                                Notes / Proposed Terms (Optional)
+                              </label>
+                              <textarea
+                                id="domain-offer-notes"
+                                name="message"
+                                rows={2}
+                                placeholder="Escrow preference, terms, or timeline..."
+                                className="w-full px-3.5 py-2 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom text-text-light placeholder:text-text-muted/60 text-sm sm:text-xs focus:outline-none focus:border-accent transition-colors resize-none"
+                              />
+                            </div>
+                          </m.div>
+                        )}
+                      </AnimatePresence>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-background/80 dark:bg-white/5 border border-border-custom flex items-center gap-2">
-                      <span className="text-accent-cyan text-sm">⚡</span>
-                      <span>24-Hour Confidential Response</span>
-                    </div>
-                  </div>
+
+                    {/* Error Banner */}
+                    {status === "error" && errorMessage && (
+                      <div
+                        role="alert"
+                        className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2"
+                      >
+                        <span aria-hidden="true" className="font-bold">⚠️</span>
+                        <span>{errorMessage}</span>
+                      </div>
+                    )}
+
+                    {/* Full-Width Primary Submit CTA */}
+                    <button
+                      type="submit"
+                      disabled={status === "loading"}
+                      className="w-full py-3 bg-accent hover:bg-accent/90 text-white font-heading font-bold rounded-xl uppercase tracking-wider text-sm shadow-lg shadow-accent/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 touch-press"
+                    >
+                      {status === "loading" ? (
+                        <>
+                          <svg
+                            className="animate-spin -ml-1 mr-1 h-4 w-4 text-white"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle
+                              className="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              strokeWidth="4"
+                            />
+                            <path
+                              className="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8v8H4z"
+                            />
+                          </svg>
+                          <span>Submitting Proposal...</span>
+                        </>
+                      ) : (
+                        <span>Submit Acquisition Offer</span>
+                      )}
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              {/* Compact Inline Direct Contact Footer Strip */}
+              <div className="relative mt-4 pt-3.5 border-t border-border-custom/70 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span aria-hidden="true" className="text-accent text-sm shrink-0">✉️</span>
+                  <span className="font-mono text-xs text-text-light select-all truncate font-semibold">
+                    {OFFICIAL_EMAIL}
+                  </span>
                 </div>
-              )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    className="px-2.5 py-1.5 rounded-lg bg-background/80 dark:bg-white/10 hover:bg-border-custom/60 dark:hover:bg-white/20 border border-border-custom text-[11px] font-heading font-bold uppercase tracking-wider text-text-light transition-all cursor-pointer flex items-center gap-1"
+                  >
+                    {copied ? (
+                      <span className="text-emerald-400">✓ Copied</span>
+                    ) : (
+                      <span>Copy</span>
+                    )}
+                  </button>
+                  <a
+                    href={mailtoUrl}
+                    className="px-2.5 py-1.5 rounded-lg bg-background/80 dark:bg-white/10 hover:bg-accent hover:text-white hover:border-accent border border-border-custom text-[11px] font-heading font-bold uppercase tracking-wider text-text-light transition-all flex items-center gap-1"
+                  >
+                    <span>Mail ↗</span>
+                  </a>
+                </div>
+              </div>
 
               {/* Footer Dismiss Link */}
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="text-xs text-text-muted hover:text-text-light transition-colors underline underline-offset-4 mt-5 block mx-auto text-center cursor-pointer"
+                className="relative text-xs text-text-muted hover:text-text-light transition-colors underline underline-offset-4 mt-3.5 block mx-auto text-center cursor-pointer"
               >
-                Maybe later — explore website
+                Maybe later
               </button>
             </m.div>
           </div>

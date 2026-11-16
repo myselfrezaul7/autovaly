@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import Link from "next/link";
 import CookieSettingsButton from "@/components/ui/CookieSettingsButton";
+import DataControlsWidget from "@/components/ui/DataControlsWidget";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import BreadcrumbJsonLd from "@/components/BreadcrumbJsonLd";
 
@@ -47,7 +48,7 @@ export default function PrivacyPage() {
         </div>
 
         {/* Quick Action Cookie Banner */}
-        <div className="p-6 rounded-2xl bg-surface border border-border-custom mb-12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="p-6 rounded-2xl bg-surface border border-border-custom mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <h2 className="font-heading font-bold text-base text-text-light">Manage Your Cookie Preferences</h2>
             <p className="text-xs text-text-muted mt-1">
@@ -56,6 +57,9 @@ export default function PrivacyPage() {
           </div>
           <CookieSettingsButton />
         </div>
+
+        {/* Play Store App Data Safety & Device Storage Controls */}
+        <DataControlsWidget />
 
         {/* Policy Body */}
         <div className="space-y-10 text-sm leading-relaxed text-text-muted">
