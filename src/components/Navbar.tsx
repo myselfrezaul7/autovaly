@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "@/lib/theme-context";
 import { useCurrency } from "@/lib/currency-context";
+import { useUnits } from "@/lib/units-context";
 import { useGarage } from "@/lib/useGarage";
 import dynamic from "next/dynamic";
 
@@ -28,6 +29,7 @@ export default function Navbar() {
 
   const { theme, toggleTheme, mounted } = useTheme();
   const { currency, toggleCurrency, setCurrency } = useCurrency();
+  const { units, toggleUnits, setUnits } = useUnits();
   const { garageCount } = useGarage();
   const pathname = usePathname();
   const lastScrollY = useRef(0);
@@ -119,6 +121,18 @@ export default function Navbar() {
               <span className={`${currency === "EUR" ? "text-accent" : "text-text-muted"} transition-colors`}>€</span>
               <span className="mx-1 text-border-custom">|</span>
               <span className={`${currency === "USD" ? "text-accent" : "text-text-muted"} transition-colors`}>$</span>
+            </button>
+
+            {/* Units Switcher */}
+            <button
+              onClick={toggleUnits}
+              aria-label={`Switch measurement units (current: ${units})`}
+              title={`Switch to ${units === "metric" ? "imperial (mph, mi)" : "metric (km/h, km)"} units`}
+              className="hidden md:flex px-2.5 py-1 items-center text-xs font-bold rounded-lg border border-border-custom hover:bg-surface transition-colors touch-press active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              <span className={`${units === "metric" ? "text-accent" : "text-text-muted"} transition-colors`}>KM</span>
+              <span className="mx-1 text-border-custom">|</span>
+              <span className={`${units === "imperial" ? "text-accent" : "text-text-muted"} transition-colors`}>MI</span>
             </button>
 
             {/* Quick Search Button with ⌘K Badge */}
@@ -288,6 +302,34 @@ export default function Navbar() {
                       }`}
                     >
                       USD ($)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase text-text-muted">Units</span>
+                  <div className="flex items-center gap-1 bg-background p-1 rounded-lg border border-border-custom">
+                    <button
+                      onClick={() => setUnits("metric")}
+                      aria-pressed={units === "metric"}
+                      className={`px-2 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                        units === "metric"
+                          ? "bg-accent text-white shadow-sm"
+                          : "text-text-muted hover:text-text-light"
+                      }`}
+                    >
+                      Metric (km)
+                    </button>
+                    <button
+                      onClick={() => setUnits("imperial")}
+                      aria-pressed={units === "imperial"}
+                      className={`px-2 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                        units === "imperial"
+                          ? "bg-accent text-white shadow-sm"
+                          : "text-text-muted hover:text-text-light"
+                      }`}
+                    >
+                      Imperial (mi)
                     </button>
                   </div>
                 </div>

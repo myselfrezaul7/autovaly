@@ -1,13 +1,68 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { m, AnimatePresence } from "framer-motion";
 
 export default function SocialShare({ url, title }: { url: string; title: string }) {
   const [copied, setCopied] = useState(false);
+  const [isVisibleOnMobile, setIsVisibleOnMobile] = useState(true);
+  const lastScrollYRef = useRef(0);
+
   const fullUrl = url.startsWith("http")
     ? url
     : `https://autovaly.com${url.startsWith("/") ? "" : "/"}${url}`;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    lastScrollYRef.current = Math.max(0, window.scrollY);
+    let rafId: number | null = null;
+
+    const updateVisibility = () => {
+      rafId = null;
+      const currentY = Math.max(0, window.scrollY);
+      const delta = currentY - lastScrollYRef.current;
+
+      const docHeight = document.documentElement.scrollHeight;
+      const viewportBottom = currentY + window.innerHeight;
+      const nearPageBottom = docHeight - viewportBottom <= 240;
+
+      const articleEl = document.querySelector("article");
+      const nearArticleBottom = articleEl
+        ? articleEl.getBoundingClientRect().bottom <= window.innerHeight + 220
+        : false;
+
+      if (currentY <= 160 || nearPageBottom || nearArticleBottom) {
+        setIsVisibleOnMobile(true);
+        lastScrollYRef.current = currentY;
+        return;
+      }
+
+      if (Math.abs(delta) < 8) {
+        return;
+      }
+
+      if (delta > 0) {
+        setIsVisibleOnMobile(false);
+      } else {
+        setIsVisibleOnMobile(true);
+      }
+      lastScrollYRef.current = currentY;
+    };
+
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateVisibility);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, []);
 
   const handleCopy = async () => {
     try {
@@ -37,8 +92,16 @@ export default function SocialShare({ url, title }: { url: string; title: string
     }
   };
 
+  const showMobileDock = isVisibleOnMobile || copied;
+
   return (
-    <div className="fixed bottom-[84px] lg:bottom-8 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center pointer-events-auto">
+    <div
+      className={`fixed bottom-[84px] lg:bottom-8 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center transition-all duration-300 ease-out will-change-transform ${
+        showMobileDock
+          ? "translate-y-0 opacity-100 pointer-events-auto"
+          : "translate-y-24 opacity-0 pointer-events-none lg:translate-y-0 lg:opacity-100 lg:pointer-events-auto"
+      }`}
+    >
       {/* Toast Notification */}
       <AnimatePresence>
         {copied && (

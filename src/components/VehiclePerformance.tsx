@@ -1,6 +1,7 @@
 "use client";
 
 import { Vehicle } from "@/lib/types";
+import { useUnits } from "@/lib/units-context";
 import AnimatedCounter from "./ui/AnimatedCounter";
 
 interface VehiclePerformanceProps {
@@ -8,6 +9,22 @@ interface VehiclePerformanceProps {
 }
 
 export default function VehiclePerformance({ vehicle }: VehiclePerformanceProps) {
+  const { units, accelLabel, speedUnit, distanceUnit, convertSpeed, convertDistance } = useUnits();
+
+  const isImperial = units === "imperial";
+
+  const accelValue = vehicle.specs.acceleration060
+    ? isImperial
+      ? Number((vehicle.specs.acceleration060 * 0.96).toFixed(2))
+      : vehicle.specs.acceleration060
+    : 0;
+
+  const accelDecimals = isImperial
+    ? 2
+    : Number.isInteger(accelValue)
+      ? 1
+      : (String(accelValue).split(".")[1]?.length ?? 1);
+
   return (
     <>
       <section>
@@ -32,15 +49,23 @@ export default function VehiclePerformance({ vehicle }: VehiclePerformanceProps)
                 </td>
               </tr>
               <tr className="border-b border-border-custom">
-                <th scope="row" className="py-4 px-6 text-muted font-medium text-left">0-100 km/h</th>
+                <th scope="row" className="py-4 px-6 text-muted font-medium text-left">{accelLabel}</th>
                 <td className="py-4 px-6 font-bold">
-                  {vehicle.specs.acceleration060 ? <><AnimatedCounter value={vehicle.specs.acceleration060} duration={1} /> s</> : "N/A"}
+                  {vehicle.specs.acceleration060 ? (
+                    <><AnimatedCounter value={accelValue} duration={1} decimals={accelDecimals} /> s</>
+                  ) : (
+                    "N/A"
+                  )}
                 </td>
               </tr>
               <tr className="border-b border-border-custom">
                 <th scope="row" className="py-4 px-6 text-muted font-medium text-left">Top Speed</th>
                 <td className="py-4 px-6 font-bold">
-                  {vehicle.specs.topSpeedKmh ? <><AnimatedCounter value={vehicle.specs.topSpeedKmh} /> km/h</> : "N/A"}
+                  {vehicle.specs.topSpeedKmh ? (
+                    <><AnimatedCounter value={convertSpeed(vehicle.specs.topSpeedKmh)} /> {speedUnit}</>
+                  ) : (
+                    "N/A"
+                  )}
                 </td>
               </tr>
               <tr>
@@ -62,16 +87,48 @@ export default function VehiclePerformance({ vehicle }: VehiclePerformanceProps)
             <table className="w-full text-sm">
               <caption className="sr-only">Battery & Charging Specifications</caption>
               <tbody>
-                <tr className="border-b border-border-custom">
-                  <th scope="row" className="py-4 px-6 text-muted font-medium w-1/3 text-left">Range (WLTP)</th>
-                  <td className="py-4 px-6 font-bold">
-                    {vehicle.evSpecs.rangeKm ? <><AnimatedCounter value={vehicle.evSpecs.rangeKm} /> km</> : "N/A"}
+                <tr className={`border-b border-border-custom transition-colors ${!isImperial ? "bg-accent/5" : ""}`}>
+                  <th scope="row" className="py-4 px-6 text-muted font-medium w-1/3 text-left">
+                    <span className="inline-flex items-center gap-2 flex-wrap">
+                      <span>WLTP Range</span>
+                      {!isImperial && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/15 text-accent">
+                          Primary
+                        </span>
+                      )}
+                    </span>
+                  </th>
+                  <td className={`py-4 px-6 font-bold ${!isImperial ? "text-accent" : ""}`}>
+                    {vehicle.evSpecs.rangeKm ? (
+                      <><AnimatedCounter value={convertDistance(vehicle.evSpecs.rangeKm)} /> {distanceUnit}</>
+                    ) : (
+                      "N/A"
+                    )}
                   </td>
                 </tr>
-                <tr className="border-b border-border-custom">
-                  <th scope="row" className="py-4 px-6 text-muted font-medium text-left">Range (EPA)</th>
-                  <td className="py-4 px-6 font-bold">
-                    {vehicle.evSpecs.rangeMiles ? <><AnimatedCounter value={vehicle.evSpecs.rangeMiles} /> mi</> : "N/A"}
+                <tr className={`border-b border-border-custom transition-colors ${isImperial ? "bg-accent/5" : ""}`}>
+                  <th scope="row" className="py-4 px-6 text-muted font-medium text-left">
+                    <span className="inline-flex items-center gap-2 flex-wrap">
+                      <span>EPA Range</span>
+                      {isImperial && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/15 text-accent">
+                          Primary
+                        </span>
+                      )}
+                    </span>
+                  </th>
+                  <td className={`py-4 px-6 font-bold ${isImperial ? "text-accent" : ""}`}>
+                    {isImperial ? (
+                      vehicle.evSpecs.rangeMiles || vehicle.evSpecs.rangeKm ? (
+                        <><AnimatedCounter value={convertDistance(vehicle.evSpecs.rangeKm, vehicle.evSpecs.rangeMiles)} /> {distanceUnit}</>
+                      ) : (
+                        "N/A"
+                      )
+                    ) : vehicle.evSpecs.rangeMiles ? (
+                      <><AnimatedCounter value={vehicle.evSpecs.rangeMiles} /> mi</>
+                    ) : (
+                      "N/A"
+                    )}
                   </td>
                 </tr>
                 <tr className="border-b border-border-custom">

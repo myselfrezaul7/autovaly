@@ -6,8 +6,9 @@ import { usePathname } from "next/navigation";
 
 export default function ScrollEnhancements() {
   const [showTopBtn, setShowTopBtn] = useState(false);
+  const [hasOpenDialog, setHasOpenDialog] = useState(false);
   const pathname = usePathname();
-  const isArticlePage = pathname.startsWith("/articles/");
+  const isArticlePage = Boolean(pathname?.startsWith("/articles/"));
   const shouldReduceMotion = useReducedMotion();
 
   const { scrollYProgress } = useScroll();
@@ -21,8 +22,40 @@ export default function ScrollEnhancements() {
     const handleScroll = () => {
       setShowTopBtn(window.scrollY > 350);
     };
+    handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+
+    const checkOpenDialogs = () => {
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      let isDialogOpen = false;
+      for (const dialog of dialogs) {
+        if (
+          dialog.getAttribute("aria-hidden") !== "true" &&
+          !(dialog as HTMLElement).hidden
+        ) {
+          isDialogOpen = true;
+          break;
+        }
+      }
+      setHasOpenDialog(isDialogOpen);
+    };
+
+    checkOpenDialogs();
+
+    const observer = new MutationObserver(checkOpenDialogs);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["role", "aria-hidden", "open", "hidden"],
+    });
+
+    return () => observer.disconnect();
   }, []);
 
   const goToTop = () => {
@@ -43,14 +76,18 @@ export default function ScrollEnhancements() {
       )}
 
       <AnimatePresence>
-        {showTopBtn && (
+        {showTopBtn && !hasOpenDialog && (
           <m.button
             initial={{ opacity: 0, scale: 0.8, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: 10 }}
             transition={{ duration: 0.2 }}
             onClick={goToTop}
-            className="fixed bottom-20 lg:bottom-8 right-4 lg:right-8 z-40 p-3 md:p-3.5 rounded-full bg-accent text-white shadow-xl shadow-accent/30 hover:bg-accent-dark transition-all touch-press cursor-pointer border border-white/20 active:scale-95"
+            className={`fixed z-40 p-3 md:p-3.5 rounded-full bg-accent text-white shadow-xl shadow-accent/30 hover:bg-accent-dark transition-all touch-press cursor-pointer border border-white/20 active:scale-95 ${
+              isArticlePage
+                ? "bottom-[136px] lg:bottom-8 right-3 lg:right-8"
+                : "bottom-20 lg:bottom-8 right-4 lg:right-8"
+            }`}
             aria-label="Back to top"
           >
             <svg

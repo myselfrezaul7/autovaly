@@ -2,6 +2,7 @@
 
 import { ThemeProvider } from "@/lib/theme-context";
 import { CurrencyProvider } from "@/lib/currency-context";
+import { UnitsProvider } from "@/lib/units-context";
 import { GarageProvider } from "@/lib/garage-context";
 import { LazyMotion, domAnimation } from "framer-motion";
 import { useEffect } from "react";
@@ -27,7 +28,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <LazyMotion features={domAnimation}>
       <ThemeProvider>
         <CurrencyProvider>
-          <GarageProvider>{children}</GarageProvider>
+          <UnitsProvider>
+            <GarageProvider>{children}</GarageProvider>
+          </UnitsProvider>
         </CurrencyProvider>
       </ThemeProvider>
     </LazyMotion>
