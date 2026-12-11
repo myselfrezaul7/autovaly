@@ -4,6 +4,8 @@ import { logger } from "@/lib/logger";
 
 const SITE_URL = "https://autovaly.com";
 
+export const dynamic = "force-static";
+
 export async function GET() {
   try {
     const articles = getAllArticles();

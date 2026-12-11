@@ -1,9 +1,9 @@
+import { Suspense } from "react";
 import { getAllArticles, getAllVehicles } from "@/lib/content";
 import { classicSpotlightItems } from "@/lib/data/classic-spotlight";
 import { Metadata } from "next";
 import SearchClientHub from "@/components/SearchClientHub";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
-import { searchQuerySchema } from "@/lib/validators";
 import BreadcrumbJsonLd from "@/components/BreadcrumbJsonLd";
 
 export const metadata: Metadata = {
@@ -23,19 +23,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/search" },
 };
 
-export default async function SearchPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string; tab?: string }>;
-}) {
-  const params = await searchParams;
-  const parsed = searchQuerySchema.safeParse({
-    q: typeof params.q === "string" ? params.q : undefined,
-    tab: typeof params.tab === "string" ? params.tab : undefined,
-  });
-  const initialQuery = parsed.success ? parsed.data.q : "";
-  const initialTab = parsed.success ? parsed.data.tab : "all";
-
+export default function SearchPage() {
   const allArticles = getAllArticles();
   const allVehicles = getAllVehicles();
   const allClassics = classicSpotlightItems;
@@ -59,13 +47,13 @@ export default async function SearchPage({
           </h1>
         </div>
 
-        <SearchClientHub
-          initialQuery={initialQuery}
-          initialTab={initialTab}
-          allArticles={allArticles}
-          allVehicles={allVehicles}
-          allClassics={allClassics}
-        />
+        <Suspense fallback={<div className="min-h-[400px] animate-pulse bg-surface/50 rounded-2xl" />}>
+          <SearchClientHub
+            allArticles={allArticles}
+            allVehicles={allVehicles}
+            allClassics={allClassics}
+          />
+        </Suspense>
       </div>
     </main>
   );

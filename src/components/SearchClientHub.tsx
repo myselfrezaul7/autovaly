@@ -1,17 +1,19 @@
 "use client";
 
 import { useState, useMemo, useEffect, useDeferredValue } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { Article, Vehicle } from "@/lib/types";
 import { ClassicSpotlightItem } from "@/lib/types";
+import { searchQuerySchema } from "@/lib/validators";
 import ArticleCard from "@/components/ui/ArticleCard";
 import Price from "@/components/ui/Price";
 
 type SearchTab = "all" | "vehicles" | "articles" | "classics" | "evs";
 
 interface SearchClientHubProps {
-  initialQuery: string;
+  initialQuery?: string;
   initialTab?: string;
   allArticles: Article[];
   allVehicles: Vehicle[];
@@ -19,19 +21,38 @@ interface SearchClientHubProps {
 }
 
 export default function SearchClientHub({
-  initialQuery,
+  initialQuery = "",
   initialTab = "all",
   allArticles,
   allVehicles,
   allClassics,
 }: SearchClientHubProps) {
-  const [query, setQuery] = useState(initialQuery);
+  const searchParams = useSearchParams();
+  const rawQ = searchParams.get("q");
+  const rawTab = searchParams.get("tab");
+
+  const parsedParams = useMemo(() => {
+    const parsed = searchQuerySchema.safeParse({
+      q: rawQ ?? (initialQuery || undefined),
+      tab: rawTab ?? initialTab,
+    });
+    return {
+      q: parsed.success ? parsed.data.q : initialQuery,
+      tab: (parsed.success ? parsed.data.tab : "all") as SearchTab,
+    };
+  }, [rawQ, rawTab, initialQuery, initialTab]);
+
+  const [query, setQuery] = useState(parsedParams.q);
   const deferredQuery = useDeferredValue(query);
-  const [activeTab, setActiveTab] = useState<SearchTab>((initialTab as SearchTab) || "all");
+  const [activeTab, setActiveTab] = useState<SearchTab>(parsedParams.tab);
 
   useEffect(() => {
-    setQuery(initialQuery);
-  }, [initialQuery]);
+    setQuery(parsedParams.q);
+  }, [parsedParams.q]);
+
+  useEffect(() => {
+    setActiveTab(parsedParams.tab);
+  }, [parsedParams.tab]);
 
   // Real-time matched articles (using deferredQuery)
   const filteredArticles = useMemo(() => {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { submitContactForm } from "@/app/actions/contact";
 
 const SUBJECT_MAP: Record<string, string> = {
@@ -14,9 +15,16 @@ const SUBJECT_MAP: Record<string, string> = {
 };
 
 export default function ContactForm({ initialSubject }: { initialSubject?: string }) {
-  const resolvedSubject = (initialSubject && SUBJECT_MAP[initialSubject.toLowerCase()]) || "General Inquiry";
+  const searchParams = useSearchParams();
+  const typeParam = searchParams.get("type") ?? initialSubject;
+  const resolvedSubject = (typeParam && SUBJECT_MAP[typeParam.toLowerCase()]) || "General Inquiry";
+  const [subject, setSubject] = useState(resolvedSubject);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    setSubject(resolvedSubject);
+  }, [resolvedSubject]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -132,7 +140,8 @@ export default function ContactForm({ initialSubject }: { initialSubject?: strin
         <select
           id="subject"
           name="subject"
-          defaultValue={resolvedSubject}
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
           className="w-full bg-background border border-border-custom rounded-xl px-4 py-3 text-sm text-text-light focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none transition-colors"
         >
           <option value="General Inquiry">General Inquiry & Feedback</option>

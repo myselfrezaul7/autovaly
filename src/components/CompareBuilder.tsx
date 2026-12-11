@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { Vehicle } from "@/lib/types";
 import Price from "@/components/ui/Price";
@@ -63,7 +63,9 @@ export default function CompareBuilder({
   vehicles: Vehicle[];
   initialCarA?: string;
 }) {
-  const [carA, setCarA] = useState(initialCarA);
+  const searchParams = useSearchParams();
+  const paramCarA = initialCarA || searchParams.get("a") || "";
+  const [carA, setCarA] = useState(paramCarA);
   const [carB, setCarB] = useState("");
   const [searchA, setSearchA] = useState("");
   const [searchB, setSearchB] = useState("");
@@ -71,10 +73,10 @@ export default function CompareBuilder({
   const router = useRouter();
 
   useEffect(() => {
-    if (initialCarA) {
-      setCarA(initialCarA);
+    if (paramCarA) {
+      setCarA(paramCarA);
     }
-  }, [initialCarA]);
+  }, [paramCarA]);
 
   const vehicleMap = useMemo(() => new Map(vehicles.map((v) => [v.slug, v])), [vehicles]);
 

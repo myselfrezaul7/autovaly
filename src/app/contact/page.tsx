@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Metadata } from "next";
 import ContactForm from "@/components/ContactForm";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
@@ -20,12 +21,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
-export default async function ContactPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ type?: string }>;
-}) {
-  const params = await searchParams;
+export default function ContactPage() {
   const crumbs = [
     { name: "Home", url: "/" },
     { name: "Contact & Tips", url: "/contact" },
@@ -58,7 +54,9 @@ export default async function ContactPage({
             <h2 className="font-heading font-bold text-xl uppercase tracking-wider mb-6 flex items-center gap-2 text-text-light">
               <span className="text-accent" aria-hidden="true">✉️</span> Send a Direct Message
             </h2>
-            <ContactForm initialSubject={params.type} />
+            <Suspense fallback={<div className="h-[420px] animate-pulse bg-background/50 rounded-2xl" />}>
+              <ContactForm />
+            </Suspense>
           </div>
 
           {/* Right Column: Direct Contact Details & Guidelines */}

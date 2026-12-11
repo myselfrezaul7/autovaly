@@ -107,7 +107,7 @@
 
 ---
 
-## 5. Components Index (62 files in `src/components/`)
+## 5. Components Index (63 files in `src/components/`)
 - `src/components/3d/AeroStudioCanvas.tsx`
 - `src/components/3d/AeroStudioView.tsx`
 - `src/components/3d/DragBattleCanvas.tsx`
@@ -126,6 +126,7 @@
 - `src/components/CompareSpecs.tsx`
 - `src/components/ComparisonBanner.tsx`
 - `src/components/ContactForm.tsx`
+- `src/components/CustomComparisonClient.tsx`
 - `src/components/DomainSaleModal.tsx`
 - `src/components/EVClientHub.tsx`
 - `src/components/EVSpotlight.tsx`
@@ -178,5 +179,5 @@
 - `src/app/sw.ts` — Serwist service worker with `/offline` document fallback (compiled to `public/sw.js`).
 - `twa-manifest.json` & `build-twa.ps1` — Bubblewrap TWA config (`packageId: "com.autovaly.twa"`).
 - `public/.well-known/assetlinks.json` — Digital Asset Links for Android TWA verification.
-- `src/proxy.ts` — WAF, CSP, rate limiting (`/api/` 30 rpm, `/search` 60 rpm), open-redirect guard, security headers.
+- `next.config.ts` — CDN edge security headers (CSP, HSTS, X-Frame-Options, COOP/CORP, etc.); zero middleware/proxy CPU overhead. Rate limiting, Zod validation, and honeypots are enforced inside Server Actions (`src/app/actions/`).
 - `tests/*.spec.ts` — Playwright E2E tests (`navigation.spec.ts`, `search.spec.ts`, `theme.spec.ts`).

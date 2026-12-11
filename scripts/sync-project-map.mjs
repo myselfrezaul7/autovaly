@@ -171,7 +171,7 @@ ${componentFiles.map((f) => `- \`${f}\``).join("\n")}
 - \`src/app/sw.ts\` — Serwist service worker with \`/offline\` document fallback (compiled to \`public/sw.js\`).
 - \`twa-manifest.json\` & \`build-twa.ps1\` — Bubblewrap TWA config (\`packageId: "com.autovaly.twa"\`).
 - \`public/.well-known/assetlinks.json\` — Digital Asset Links for Android TWA verification.
-- \`src/proxy.ts\` — WAF, CSP, rate limiting (\`/api/\` 30 rpm, \`/search\` 60 rpm), open-redirect guard, security headers.
+- \`next.config.ts\` — CDN edge security headers (CSP, HSTS, X-Frame-Options, COOP/CORP, etc.); zero middleware/proxy CPU overhead. Rate limiting, Zod validation, and honeypots are enforced inside Server Actions (\`src/app/actions/\`).
 - \`tests/*.spec.ts\` — Playwright E2E tests (\`navigation.spec.ts\`, \`search.spec.ts\`, \`theme.spec.ts\`).
 `;
 

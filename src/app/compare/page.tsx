@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import CompareBuilder from "@/components/CompareBuilder";
@@ -24,12 +25,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/compare" },
 };
 
-export default async function CompareIndexPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ a?: string }>;
-}) {
-  const initialCarA = (await searchParams).a || "";
+export default function CompareIndexPage() {
   const vehicles = getAllVehicles();
 
   const crumbs = [
@@ -51,7 +47,9 @@ export default async function CompareIndexPage({
         </p>
       </div>
 
-      <CompareBuilder vehicles={vehicles} initialCarA={initialCarA} />
+      <Suspense fallback={<div className="max-w-4xl mx-auto mb-16 h-56 bg-surface border border-border-custom rounded-2xl animate-pulse" />}>
+        <CompareBuilder vehicles={vehicles} />
+      </Suspense>
 
       <div className="max-w-5xl mx-auto">
         <h2 className="text-3xl font-heading font-bold mb-8 text-text-light">Popular Matchups</h2>
